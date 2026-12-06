@@ -1,4 +1,4 @@
-const CACHE = "bingo-fuel-v8";
+const CACHE = "bingo-fuel-v9";
 const ASSETS = [
   "./",
   "./manifest.webmanifest",
