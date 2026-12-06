@@ -265,6 +265,14 @@
     .hero.bad { border-color: rgba(255,59,78,0.45); background: linear-gradient(180deg, var(--red-dim), rgba(0,0,0,0.28)); }
     .hero.bad .s { color: var(--red); }
 
+    .efc { margin-top: 10px; }
+    .efc-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .efc .v { font-size: clamp(1.8rem, 8vw, 2.8rem); }
+
     .banner {
       display: none;
       margin-top: 10px;
@@ -299,6 +307,7 @@
 
     @media (max-width: 340px) {
       .results { grid-template-columns: 1fr; }
+      .efc-grid { grid-template-columns: 1fr; }
     }
   </style>
 </head>
@@ -379,6 +388,16 @@
             <span class="full" id="burn-full">—</span>
           </div>
         </div>
+        <div class="field">
+          <label for="efc">EFC (Zulu)</label>
+          <div class="field-row">
+            <div class="input-wrap">
+              <input id="efc" type="text" inputmode="numeric" enterkeyhint="done" placeholder="1400" maxlength="4" autocomplete="off" />
+              <span class="suffix">HHMM</span>
+            </div>
+            <span class="full" id="efc-full">—</span>
+          </div>
+        </div>
       </div>
 
       <div class="results">
@@ -395,10 +414,26 @@
           <div class="s" id="divert-s">Enter FOB and burn rate</div>
         </div>
       </div>
+      <div class="hero efc" id="hero-efc" hidden>
+        <div class="efc-grid">
+          <div>
+            <div class="k">Until EFC</div>
+            <div class="v" id="efc-count">—</div>
+            <div class="u" id="efc-when">&nbsp;</div>
+          </div>
+          <div>
+            <div class="k">Fuel at EFC</div>
+            <div class="v" id="efc-fuel">—</div>
+            <div class="u" id="efc-fuel-full">&nbsp;</div>
+          </div>
+        </div>
+        <div class="s" id="efc-status"></div>
+        <div class="s" id="efc-divert" hidden></div>
+      </div>
       <div class="banner" id="banner"></div>
     </div>
 
-    <footer class="note"><span>Planning aid only. Use your AFM, FMC, and airline fuel policy. Figures stay on this device.</span><span class="ver">v7</span></footer>
+    <footer class="note"><span>Planning aid only. Use your AFM, FMC, and airline fuel policy. Figures stay on this device.</span><span class="ver">v8</span></footer>
   </div>
 
   <script>
@@ -413,7 +448,8 @@
       contKl: "",
       minSource: "7.0",
       minKl: "7.0",
-      burnKl: ""
+      burnKl: "",
+      efc: ""
     };
 
     function parseNum(s) {
@@ -486,6 +522,49 @@
         display: z + (dayDelta > 0 ? " +" + dayDelta : "")
       };
     }
+    function parseEfcHhmm(s) {
+      if (s == null) return null;
+      var t = String(s).trim();
+      if (!/^\d{4}$/.test(t)) return null;
+      var hh = Number(t.slice(0, 2));
+      var mm = Number(t.slice(2));
+      if (hh > 23 || mm > 59) return null;
+      return { hh: hh, mm: mm };
+    }
+    function resolveEfc(now, raw) {
+      var parsed = parseEfcHhmm(raw);
+      if (!parsed || !(now instanceof Date) || !isFinite(now.getTime())) return null;
+      var when = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), parsed.hh, parsed.mm, 0, 0);
+      var dayDelta = 0;
+      if (when < now.getTime()) {
+        /* Next occurrence: earlier than now is tomorrow (+1), including a pass of more than 12h. */
+        when += 86400000;
+        dayDelta = 1;
+      }
+      var hours = (when - now.getTime()) / 3600000;
+      var z = formatZulu(new Date(when));
+      return {
+        whenMs: when,
+        hours: hours,
+        dayDelta: dayDelta,
+        zulu: z,
+        display: z + (dayDelta > 0 ? " +" + dayDelta : ""),
+        hmm: formatHmm(hours)
+      };
+    }
+    function fuelAtEfcLb(fobLb, burnLbPerHr, hours) {
+      if (fobLb == null || burnLbPerHr == null || hours == null) return null;
+      if (!isFinite(fobLb) || !isFinite(burnLbPerHr) || !isFinite(hours)) return null;
+      return fobLb - burnLbPerHr * hours;
+    }
+    function efcVerdict(fuelLb, bingoLb) {
+      if (fuelLb == null || bingoLb == null || !isFinite(fuelLb) || !isFinite(bingoLb)) return null;
+      var marginLb = fuelLb - bingoLb;
+      if (marginLb > 0) {
+        return { level: "ok", status: fmtThousands(marginLb) + " above bingo at EFC", marginLb: marginLb };
+      }
+      return { level: "bad", status: "DIVERT BEFORE EFC", marginLb: marginLb };
+    }
 
     function load() {
       try {
@@ -495,7 +574,7 @@
         var raw = localStorage.getItem(STORAGE_KEY);
         if (!raw) return;
         var data = JSON.parse(raw);
-        ["fobKl", "destKl", "altKl", "contKl", "minKl", "burnKl"].forEach(function (k) {
+        ["fobKl", "destKl", "altKl", "contKl", "minKl", "burnKl", "efc"].forEach(function (k) {
           if (typeof data[k] === "string") state[k] = data[k];
         });
         if (data.minSource === "7.0" || data.minSource === "11.0" || data.minSource === "custom") {
@@ -515,7 +594,8 @@
           contKl: state.contKl,
           minSource: state.minSource,
           minKl: state.minKl,
-          burnKl: state.burnKl
+          burnKl: state.burnKl,
+          efc: state.efc
         }));
       } catch (e) { /* private mode */ }
     }
@@ -542,6 +622,7 @@
       fillInput("cont", state.contKl);
       fillInput("min", state.minKl);
       fillInput("burn", state.burnKl);
+      fillInput("efc", state.efc);
 
       document.querySelectorAll("#min-seg button").forEach(function (b) {
         b.classList.toggle("on", b.getAttribute("data-min") === state.minSource);
@@ -608,6 +689,55 @@
           document.getElementById("divert-s").textContent = above;
         }
       }
+      updateEfc();
+    }
+
+    function updateEfc() {
+      var block = document.getElementById("hero-efc");
+      var full = document.getElementById("efc-full");
+      var now = nowForClock();
+      var efc = resolveEfc(now, state.efc);
+      if (!efc) {
+        block.hidden = true;
+        block.className = "hero efc";
+        full.textContent = "—";
+        return;
+      }
+      var fobLb = klToLb(state.fobKl);
+      var bingoLb = computeBingo(
+        emptyAsZeroLb(state.destKl),
+        emptyAsZeroLb(state.altKl),
+        emptyAsZeroLb(state.contKl),
+        emptyAsZeroLb(state.minKl)
+      );
+      var burnLb = klToLb(state.burnKl);
+      var fuelLb = fuelAtEfcLb(fobLb, burnLb, efc.hours);
+      var verdict = efcVerdict(fuelLb, bingoLb);
+      block.hidden = false;
+      block.className = "hero efc" + (verdict ? " " + verdict.level : "");
+      full.textContent = efc.display;
+      document.getElementById("efc-when").textContent = efc.display;
+      document.getElementById("efc-count").textContent = efc.hmm || "—";
+      document.getElementById("efc-fuel").textContent = fuelLb == null ? "—" : fmtThousands(fuelLb);
+      document.getElementById("efc-fuel-full").textContent = fuelLb == null ? "\u00a0" : fmtFull(fuelLb);
+      var statusEl = document.getElementById("efc-status");
+      var divertEl = document.getElementById("efc-divert");
+      if (!verdict) {
+        statusEl.textContent = "Enter FOB and burn rate";
+        divertEl.hidden = true;
+        divertEl.textContent = "";
+        return;
+      }
+      statusEl.textContent = verdict.status;
+      if (verdict.level === "bad") {
+        var ttb = timeUntilDivert(fobLb, bingoLb, burnLb);
+        var clock = ttb.ok ? divertClock(now, ttb.totalMin) : null;
+        divertEl.hidden = false;
+        divertEl.textContent = clock ? clock.display : "—";
+      } else {
+        divertEl.hidden = true;
+        divertEl.textContent = "";
+      }
     }
 
     function bind() {
@@ -622,6 +752,7 @@
       hook("alt", "altKl");
       hook("cont", "contKl");
       hook("burn", "burnKl");
+      hook("efc", "efc");
       document.getElementById("min").addEventListener("input", function (e) {
         state.minKl = e.target.value;
         state.minSource = "custom";
