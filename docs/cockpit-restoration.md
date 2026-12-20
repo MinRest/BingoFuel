@@ -1,13 +1,16 @@
-# Cockpit texture restoration
+# Drawn cockpit reconstruction
 
-The trainer uses registered crops from the [Apollo 15 Falcon closeout photos](https://www.apollojournals.org/alsj/a15/a15LMCloseOutPhotos.html), NASA negatives scanned by Paul Fjeld. The reference photos in the trainer are untouched by the restoration pass. Use the [Antares FDAI photograph](https://www.apollojournals.org/alsj/alsj-FDAI.html) as a visual reference only.
+The trainer draws the Lunar Module FDAI and the related Panel 3 / Panel 1 switches. It does not use cockpit photographs as live textures. Compare photographs remain under the bench view for checking legends and detents.
 
-The build-time pass denoises and upscales the already-registered crops with the [FSRCNN ×2 model](https://github.com/Saafke/FSRCNN_Tensorflow/blob/master/models/FSRCNN_x2.pb) and blends its edge detail into a normal resize. The switch masks are upscaled separately. FDAI rate legends and Panel 1 monitor legends are traced over their original locations; the scale graduations, warnings, photo geometry, and switch positions are unchanged. The renderer adds lighting to the simulated ball and moving switch hardware. No model or remote image service is needed to run the trainer.
+References:
 
-To reproduce the textures, take the input WebPs from `img/` at commit `0adf5cb` (before the restoration). With Python, NumPy, and `opencv-contrib-python-headless<5` installed, run:
+- [Apollo 15 Falcon closeout photos](https://www.apollojournals.org/alsj/a15/a15LMCloseOutPhotos.html), NASA negatives scanned by Paul Fjeld
+- [Apollo Lunar Surface Journal LM FDAI reference](https://www.apollojournals.org/alsj/alsj-FDAI.html) (Antares instrument photograph)
 
-```sh
-python3 scripts/restore-cockpit.py /path/to/original/img /path/to/restored/img /path/to/FSRCNN_x2.pb
-```
+Drawn features that follow those photographs:
 
-The model file used here has SHA-256 `366b33f0084c7b3f2bf6724f0a2c77bca94fcec9d7b6d72389d330073b380d5c`. Keep the logical plate dimensions in `js/panels.js` and coordinates in `js/fdai.js` unchanged when adjusting image resolution. Bump the service worker cache when publishing new textures.
+- FDAI: gray octagonal bezel, four corner screws, cream ROLL / PITCH / YAW RATE windows, black rate arrows, amber error needles, white reticle, gray roll yoke, red gimbal-lock sectors on the fixed roll ring, ivory/black eight-ball with tens numerals
+- Panel 3: STAB / CONT legends, three-position paddles (AUTO / MODE CONT up, ATT HOLD / PULSE to the right, OFF / DIR down), PGNS guard, orange boots, hexagonal nuts
+- GUID CONT: two-position locking PGNS / AGS toggle
+
+The ball is an orthographic sphere. Vehicle motion is a training response, not an LM inertia model. Bump the service worker cache after changing `js/fdai.js` or `js/panels.js`.

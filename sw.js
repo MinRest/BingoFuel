@@ -1,5 +1,5 @@
 const PREFIX = "lm-attitude-";
-const CACHE = `${PREFIX}v5`;
+const CACHE = `${PREFIX}v6`;
 const ASSETS = [
   "./",
   "./index.html",
@@ -7,16 +7,7 @@ const ASSETS = [
   "./js/trainer.js",
   "./js/panels.js",
   "./js/fdai.js",
-  "./img/fdai-face.webp",
-  "./img/panel3-face.webp",
   "./img/panel3-original.webp",
-  "./img/panel1-guide.webp",
-  "./img/panel1-monitor.webp",
-  "./img/panel1-rate.webp",
-  "./img/panel1-rcs.webp",
-  "./img/switch-paddle.webp",
-  "./img/switch-round.webp",
-  "./img/switch-bushing.webp",
   "./img/fdai-panel-ref.jpg",
   "./manifest.webmanifest",
   "./apple-touch-icon.png",

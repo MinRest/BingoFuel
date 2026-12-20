@@ -376,9 +376,9 @@
       Luminary GSOP sections 3 and 4 for the DAP, Noun 46, and DAP verbs.
       LM/AGS operating manual and AOH Volume II for DEDA addresses 400 and 410.
       NASSP Quick Start Guide revision 1.6.1 for the number-pad map.
-      Cockpit references: <a href="https://www.apollojournals.org/alsj/a15/a15LMCloseOutPhotos.html">Apollo 15 Falcon closeout photos</a>
+      Cockpit drawing follows the <a href="https://www.apollojournals.org/alsj/a15/a15LMCloseOutPhotos.html">Apollo 15 Falcon closeout photos</a>
       (NASA, scanned by Paul Fjeld) and the <a href="https://www.apollojournals.org/alsj/alsj-FDAI.html">Apollo Lunar Surface Journal LM FDAI reference</a>.
-      Switch positions and instrument motion are simulated; the trainer is not an LM mass-properties simulation.`;
+      The FDAI and panels are drawn instruments, not photographs. Switch positions and instrument motion are simulated; the trainer is not an LM mass-properties simulation.`;
   }
 
   function explain() {
