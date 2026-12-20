@@ -1,31 +1,16 @@
 {
-  "name": "Bingo",
-  "short_name": "Bingo",
-  "description": "Bingo and time until divert from burn to destination, alternate, contingency, and minimum landing fuel.",
+  "name": "LM Attitude Trainer",
+  "short_name": "LM Attitude",
+  "description": "Study trainer for Lunar Module attitude control: Panel 3 switches, PGNS, AGS, DAP Noun 46, and the FDAI.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#05070c",
-  "theme_color": "#05070c",
+  "background_color": "#1a1d1a",
+  "theme_color": "#1a1d1a",
   "orientation": "any",
   "icons": [
-    {
-      "src": "icon-192.png",
-      "sizes": "192x192",
-      "type": "image/png",
-      "purpose": "any"
-    },
-    {
-      "src": "icon-512.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "any"
-    },
-    {
-      "src": "icons/icon-1024.png",
-      "sizes": "1024x1024",
-      "type": "image/png",
-      "purpose": "any"
-    }
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-1024.png", "sizes": "1024x1024", "type": "image/png", "purpose": "any" }
   ]
 }
