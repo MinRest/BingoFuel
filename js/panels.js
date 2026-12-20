@@ -31,6 +31,10 @@
     monitor: {
       photo: "panel1-monitor", w: 178, h: 305,
       label: "RATE/ERR MON and ATTITUDE MON, left of the commander's FDAI",
+      legends: [
+        [100,22,"RATE/ERR MON",17], [97,43,"RNDZ RADAR",14], [96,122,"LDG RDR/CMPTR",14],
+        [100,161,"ATTITUDE MON",16], [98,182,"PGNS",14], [98,264,"AGS",14]
+      ],
       controls: [
         control("rateErr", "RATE/ERR MON", 97, 82, 57, ["RNDZ RADAR", "LDG RDR/CMPTR"]),
         control("attMon", "ATTITUDE MON", 98, 219, 59, ["PGNS", "AGS"])
@@ -60,11 +64,11 @@
   function hardware({ type }) {
     const round = type === "round";
     return `<svg class="switch-hardware" viewBox="-61 -88 122 163" aria-hidden="true">
+      <path class="paddle-shadow" d="M-1 0-31-16-47-46-31-61-4-51 8-17 13-1Z" />
       <image href="img/switch-bushing.webp" x="-54" y="-44" width="109" height="90"/>
       ${type === "guarded" ? `<path d="M-34-34Q-57-23-54 4L-48 21-27 30-17 19-25 8-35 2Q-39-15-27-28Z"
         fill="#858e8b" stroke="#4b5651" stroke-width="3"/><path d="M-32-37Q-56-26-55-1L-51 16-28 25-18 17-28 5-35-1Q-40-18-25-30Z" fill="#b7c0b9"/>` : ""}
       <g class="switch-paddle">
-        <path d="M-1-8-35-42-40-58-19-63 2-44 17-19 10-5Z" fill="#17211f" opacity=".62"/>
         <path d="M-10-11-11-32H7L9-12Q0-3-10-11Z" fill="#656d65" stroke="#474842" stroke-width="2"/>
         ${round
           ? '<image href="img/switch-round.webp" x="-35" y="-78" width="65" height="80"/>'

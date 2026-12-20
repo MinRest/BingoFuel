@@ -16,7 +16,7 @@
   const SIZE = 640, CX = 301, CY = 338, R = 125;
   const DEG = Math.PI / 180;
   const TEX_P = 1440, TEX_Y = 720;
-  const BALL = 288;
+  const BALL = 360;
   const axes = ["roll", "pitch", "yaw"];
   const rateWindows = [
     { x: 313, y: 130, range: 88, turn: 0 },
@@ -152,8 +152,9 @@
         const z = Math.sqrt(Math.max(0, 1 - distance * distance));
         const i = (row * BALL + column) * 4;
         frame.data[i + 3] = 255 * alpha;
-        const light = 0.84 + 0.17 * (-0.38 * x + 0.44 * y + 0.82 * z)
-          - 0.11 * (1 - z) ** 2;
+        const diffuse = Math.max(0, -0.39 * x + 0.43 * y + 0.81 * z);
+        const light = 0.64 + 0.32 * diffuse - 0.09 * (1 - z) ** 2
+          + 0.075 * Math.max(0, -0.21 * x + 0.23 * y + 0.95 * z) ** 14;
         samples.push(x, y, z, light, i);
       }
     }
@@ -309,6 +310,44 @@
     });
   }
 
+  let instrument;
+  function fixedFace() {
+    if (instrument) return instrument;
+    const g = surface(SIZE * 2, SIZE * 2);
+    g.scale(2, 2);
+    g.drawImage(face, 0, 0, SIZE, SIZE);
+    // Trace these printed legends from the closeout photo. Preserve the
+    // original cream windows, tick marks, zeroes and red ring warnings.
+    g.fillStyle = "#d4d0b9";
+    g.textAlign = "center";
+    g.font = "700 13px Arial, sans-serif";
+    g.fillText("ROLL RATE", 312, 120);
+    g.font = "700 11px Arial, sans-serif";
+    g.fillText("YAW RATE", 318, 546);
+    [..."PITCH RATE"].forEach((letter, i) => g.fillText(letter, 528, 263 + 14 * i));
+    instrument = g.canvas;
+    return instrument;
+  }
+
+  function drawGlass(g) {
+    const glare = g.createLinearGradient(237, 232, 343, 358);
+    glare.addColorStop(0, "rgba(255,248,227,.13)");
+    glare.addColorStop(.45, "rgba(255,248,227,.04)");
+    glare.addColorStop(1, "rgba(255,248,227,0)");
+    g.fillStyle = glare;
+    // A soft reflection near the top edge of the glass, in cockpit
+    // coordinates so it does not turn with the ball or its painted marks.
+    g.beginPath();
+    g.ellipse(255, 263, 57, 14, -.58, 0, Math.PI * 2);
+    g.fill();
+    g.strokeStyle = "rgba(12,21,24,.29)";
+    g.lineWidth = 2;
+    g.beginPath();
+    g.arc(CX, CY, R - 1, 0, Math.PI * 2);
+    g.stroke();
+  }
+
+  const lastFrame = new WeakMap();
   // Angles in degrees, rates in degrees/sec, and scale in the units of the
   // corresponding input. Signs are trainer control coordinates: roll/yaw
   // positive right, pitch positive up. Rate needles point against motion;
@@ -318,25 +357,32 @@
     const width = canvas.width, height = canvas.height;
     if (!g || !width || !height) return;
     const scale = Math.min(width, height) / SIZE;
-    const r = angle(roll) * DEG;
-    const sphere = projectBall(r, angle(pitch) * DEG, angle(yaw) * DEG);
+    const r = angle(roll), p = angle(pitch), y = angle(yaw);
+    const rates = axes.map((axis) => deflection(rate?.[axis], rateScale));
+    const commands = axes.map((axis) => deflection(errors?.[axis], errorScale));
+    const photographed = face.naturalWidth > 0;
+    const key = [width, height, photographed, r, p, y, ...rates, ...commands].join(",");
+    if (lastFrame.get(canvas) === key) return;
+    const sphere = projectBall(r * DEG, p * DEG, y * DEG);
 
     g.save();
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.clearRect(0, 0, width, height);
     g.translate((width - SIZE * scale) / 2, (height - SIZE * scale) / 2);
     g.scale(scale, scale);
-    if (face.naturalWidth) g.drawImage(face, 0, 0, SIZE, SIZE);
+    if (photographed) g.drawImage(fixedFace(), 0, 0, SIZE, SIZE);
     else drawFallback(g);
     g.drawImage(sphere, CX - R, CY - R, 2 * R, 2 * R);
-    drawYoke(g, r);
+    drawYoke(g, r * DEG);
     drawReticle(g);
-    axes.forEach((axis, i) => {
+    axes.forEach((_, i) => {
       const sign = i === 1 ? 1 : -1;
-      drawRate(g, sign * deflection(rate?.[axis], rateScale), i);
-      drawError(g, -sign * deflection(errors?.[axis], errorScale), i);
+      drawRate(g, sign * rates[i], i);
+      drawError(g, -sign * commands[i], i);
     });
+    drawGlass(g);
     g.restore();
+    lastFrame.set(canvas, key);
   }
 
   window.LmFdai = { draw, ready };
