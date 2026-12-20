@@ -13,7 +13,7 @@
   });
   face.src = new URL("../img/fdai-face.webp", document.currentScript.src).href;
 
-  const SIZE = 640, CX = 301, CY = 338, R = 129;
+  const SIZE = 640, CX = 301, CY = 338, R = 125;
   const DEG = Math.PI / 180;
   const TEX_P = 1440, TEX_Y = 720;
   const BALL = 288;
@@ -61,11 +61,8 @@
     g.fillStyle = black;
     g.fillRect(TEX_P / 2, 0, TEX_P / 2, TEX_Y);
 
-    // The paint at each pole covers the final 15 deg of yaw (75–90
-    // and 270–285 modulo 360). Its curved edge comes from the projection.
-    g.fillStyle = "#c64230";
-    g.fillRect(0, 0, TEX_P, y(-75));
-    g.fillRect(0, y(75), TEX_P, TEX_Y - y(75));
+    // The LM's red warnings are on the fixed, photographed roll ring.
+    // Unlike the Command Module FDAI, this sphere has no red pole caps.
 
     for (let pitch = 0; pitch < 360; pitch += 5) {
       g.strokeStyle = ink(pitch);
