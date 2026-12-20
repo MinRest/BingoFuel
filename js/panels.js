@@ -118,34 +118,20 @@
         button.addEventListener("focus", () => { active = spec; update(); });
         button.addEventListener("click", () => {
           active = spec;
-          choose(options[(options.indexOf(read(setting)) + 1) % options.length]);
+          write(setting, options[(options.indexOf(read(setting)) + 1) % options.length]);
         });
         switches.push({ spec, button, unit });
       }
       surface.appendChild(plate);
     }
     active = switches[0].spec;
-    select.addEventListener("change", () => choose(select.value));
-
-    function choose(value) {
-      if (active.key === "guid" && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
-        const paddle = switches.find(({ spec }) => spec === active).unit.querySelector(".switch-paddle");
-        paddle.getAnimations().forEach((animation) => animation.cancel());
-        paddle.animate([
-          { transform: value === "PGNS" ? "none" : "translateY(-5px) scaleY(-.83)", offset: 0 },
-          { transform: value === "PGNS" ? "none" : "translateY(-5px) scaleY(-.83)", offset: 0.6 },
-          { transform: "translateY(3px) scale(.96, .52)", offset: 1 }
-        ], { duration: 230, easing: "ease-out" });
-      }
-      write(active.key, value);
-    }
+    select.addEventListener("change", () => write(active.key, select.value));
 
     function update() {
       for (const { spec, button, unit } of switches) {
         const value = read(spec.key);
         const detent = spec.options.indexOf(value);
-        unit.dataset.detent = spec.key === "guid" ? "center" :
-          detent === 0 ? "up" : detent === spec.options.length - 1 ? "down" : "center";
+        unit.dataset.detent = detent === 0 ? "up" : detent === spec.options.length - 1 ? "down" : "center";
         button.setAttribute("aria-label", `${spec.name}: ${value}. Advance to ${spec.options[(detent + 1) % spec.options.length]}.`);
         button.title = `${spec.name} — ${value}`;
       }
@@ -157,7 +143,7 @@
       }
       select.value = read(active.key);
       status.textContent = active.key === "guid"
-        ? `GUID CONT selected ${read("guid")}; lever centered.` : "";
+        ? `GUID CONT selected ${read("guid")}; lever locked in position.` : "";
     }
     return update;
   }

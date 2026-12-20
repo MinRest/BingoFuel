@@ -37,9 +37,9 @@
 
   const lessons = [
     ["1. Two guidance sections", "PGNS is the primary system: IMU, LM Guidance Computer, and DSKY. The computer’s digital autopilot, the LM DAP, fires the RCS. AGS is the abort backup: abort sensors, Abort Electronics Assembly, and DEDA. GUID CONT beside the commander's FDAI on Panel 1 selects which section commands the Control Electronics Section. The other section can still be displayed."],
-    ["2. GUID CONT", "GUID CONT is spring-loaded to a center lock. Push it to PGNS or AGS and release; the selection stays. PGNS sends ACA rate commands to the computer and enables the primary jet preamplifiers. AGS sends proportional commands to the ATCA and enables the abort preamplifiers. When PGNS is in control, the AGS follows and does not steer."],
-    ["3. MODE CONTROL", "Each guidance section has its own MODE CONTROL switch: OFF, ATT HOLD, AUTO. The switch that matters is the one for the section selected on GUID CONT. OFF limits the ACA to hardover and disables translation. ATT HOLD lets you command a rate with the ACA and holds the new attitude when the ACA returns to detent. AUTO lets the selected guidance section steer. Hardover remains available in every mode."],
-    ["4. ATTITUDE CONTROL", "ROLL, PITCH, and YAW each have MODE CONT, PULSE, and DIR. MODE CONT is the normal setting: proportional control under ATT HOLD, computer or AGS steering under AUTO. PULSE does nothing while PGNS is in control. Under AGS, PULSE opens that axis and fires a train of two-jet pulses while the ACA is past 2.5 degrees. DIR, past 2.5 degrees, fires two jets continuously. Both PULSE and DIR are open loop: the rate stays until you command the opposite acceleration. Return the switch to MODE CONT to restore automatic control of that axis."],
+    ["2. GUID CONT", "GUID CONT is a two-position locking toggle: PGNS at the top and AGS at the bottom. The switch holds its selected detent. PGNS sends ACA rate commands to the computer and enables the primary jet preamplifiers. AGS sends proportional commands to the ATCA and enables the abort preamplifiers. When PGNS is in control, the AGS follows and does not steer."],
+    ["3. MODE CONTROL", "Each guidance section has its own MODE CONTROL switch: AUTO at the top, ATT HOLD in the center, OFF at the bottom. The switch that matters is the one for the section selected on GUID CONT. OFF disables guidance steering, proportional control and translation. Hardover remains available, and DIR still gives two-jet manual control on any axis set to DIR. ATT HOLD lets you command a rate with the ACA and holds the new attitude when the ACA returns to detent. AUTO lets the selected guidance section steer."],
+    ["4. ATTITUDE CONTROL", "ROLL, PITCH, and YAW each have MODE CONT, PULSE, and DIR. MODE CONT is the normal setting: proportional control under ATT HOLD, computer or AGS steering under AUTO. PULSE does nothing while PGNS is in control. Under AGS, PULSE opens that axis and fires a train of two-jet pulses while the ACA is past one quarter of full travel. At the same threshold DIR fires two jets continuously. Both PULSE and DIR are open loop: the rate stays until you command the opposite acceleration. Return the switch to MODE CONT to restore automatic control of that axis."],
     ["5. ACA and the number pad", "The real ACA is a pistol grip. Left or right commands roll. Forward commands pitch down, aft commands pitch up. Twist clockwise for yaw right. NASSP maps that grip onto the number pad: 2 pitch up, 8 pitch down, 4 roll left, 6 roll right, 1 yaw left, 3 yaw right. A key is a full command, not a partial stick deflection. Alt with a rotation key is hardover. Slash toggles rotation and translation."],
     ["6. Minimum impulse", "With PGNS in ATT HOLD, Verb 76 selects minimum impulse. Each ACA movement past 2.5 degrees gives one pulse, about 14 milliseconds, and the ACA must return to detent before the next pulse. The computer can accept about five of those commands per second. Verb 77 restores rate command and attitude hold. The NO DAP light comes on in minimum impulse. Do not fly a powered maneuver in this mode."],
     ["7. Deadband", "Under PGNS the DAP deadband comes from Noun 46, not from the DEAD BAND switch. That switch is for AGS: MAX is ±5 degrees, MIN is ±0.3 degree in roll and pitch and ±0.4 degree in yaw. If the ascent or descent engine is on, AGS uses the narrow deadband automatically. Powered PGNS programs often force a 1 degree deadband even if you loaded something else."],
@@ -74,17 +74,17 @@
     if (state.hardoverHeld()) {
       return { kind: "hardover", jets: "four", text: "Hardover. ACA at or beyond 12 degrees fires four jets through the secondary coils and overrides the selected guidance section." };
     }
-    if (mode === "OFF") {
-      return { kind: "hardover-only", jets: "none", text: "MODE CONTROL is OFF. The handbook limits the ACA to hardover and disables translation. A partial number-pad command does nothing." };
+    if (mode === "OFF" && sw !== "DIR") {
+      return { kind: "hardover-only", jets: "none", text: "MODE CONTROL is OFF. This axis has only hardover response unless you select DIR. Guidance steering and translation are disabled." };
     }
     if (sw === "PULSE" && state.guid === "PGNS") {
       return { kind: "ignored-pulse", jets: "auto", text: "PULSE is inoperative while PGNS is in control. This axis stays under the PGNS mode. PGNS minimum impulse is Verb 76, not this switch." };
     }
     if (sw === "DIR") {
-      return { kind: "direct", jets: "two", text: "DIR. Past 2.5 degrees of ACA travel, two jets fire continuously on the secondary coils. Open loop: the rate remains until you command the opposite acceleration." };
+      return { kind: "direct", jets: "two", text: "DIR remains available even with MODE CONTROL OFF. Past one quarter of full ACA travel, two jets fire continuously on the secondary coils. Open loop: the rate remains until you command the opposite acceleration." };
     }
     if (sw === "PULSE" && state.guid === "AGS") {
-      return { kind: "ags-pulse", jets: "two pulsed", text: "AGS PULSE. Past 2.5 degrees, two jets fire in a fixed low-frequency train. The flight handbook does not give the pulse rate in the passages used here. Open loop, and attitude is not held until the switch returns to MODE CONT." };
+      return { kind: "ags-pulse", jets: "two pulsed", text: "AGS PULSE. Past one quarter of full ACA travel, two jets fire in a fixed pulse train. Open loop, and attitude is not held until the switch returns to MODE CONT." };
     }
     if (state.guid === "PGNS" && state.pulses && state.pgnsMode === "ATT HOLD") {
       return { kind: "min-impulse", jets: "minimum impulse", text: "Verb 76 minimum impulse. One pulse each time the ACA passes 2.5 degrees. Return to detent before the next pulse. No attitude hold and no rate damping." };
@@ -372,6 +372,7 @@
     });
     $("sources").innerHTML = `
       Apollo Operations Handbook, LM, Volume I for attitude modes, Panel 3 deadband, jet logic, and FDAI signal sources.
+      <a href="https://www.ibiblio.org/apollo/Documents/lm-10,subs_elementary_functional_diagrams.pdf">Grumman LM-10 and subsequent Elementary Functional Diagrams</a> (9-1005.2 and 11-1005.1–2) for switch detents and MODE CONTROL OFF.
       Luminary GSOP sections 3 and 4 for the DAP, Noun 46, and DAP verbs.
       LM/AGS operating manual and AOH Volume II for DEDA addresses 400 and 410.
       NASSP Quick Start Guide revision 1.6.1 for the number-pad map.
