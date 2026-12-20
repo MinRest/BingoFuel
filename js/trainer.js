@@ -244,59 +244,102 @@
     state.hold = { roll: state.roll, pitch: state.pitch, yaw: state.yaw };
   }
 
+  function switchValue(key) {
+    return key.startsWith("axis.") ? state.axisSw[key.slice(5)] : String(state[key]);
+  }
+
   function renderControls() {
-    document.querySelectorAll(".toggle button").forEach((b) => {
-      const key = b.dataset.key;
-      if (!key) {
-        if (b.dataset.guid) b.classList.toggle("on", state.guid === b.dataset.guid);
+    document.querySelectorAll(".bat").forEach((bat) => {
+      const key = bat.dataset.key;
+      const options = bat.dataset.options.split("|");
+      const current = key === "guid" ? "CENTER" : switchValue(key);
+      const index = Math.max(0, options.indexOf(current));
+      const angle = options.length === 2 ? (index === 0 ? 0 : 180) : (index === 0 ? 0 : index === 1 ? 38 : 180);
+      const shown = key === "guid" ? 0 : angle;
+      bat.querySelector(".stick").style.transform = "rotate(" + shown + "deg)";
+      bat.querySelector(".tip").style.transform = "rotate(" + shown + "deg)";
+      bat.querySelectorAll(".legends span").forEach((span) => {
+        span.classList.toggle("on", span.dataset.opt === (key === "guid" ? state.guid : current) || (key === "guid" && span.dataset.opt === state.guid));
+      });
+    });
+    $("guidLatch").textContent = "GUID CONT latched " + state.guid + ". The lever springs back to center.";
+    $("dapCode").textContent = "V04 N46  R1 " + state.dap.A + state.dap.B + state.dap.C + state.dap.D + state.dap.E + "   R2 0" + state.dap.D2 + "0" + state.dap.D2 + state.dap.E2;
+  }
+
+  function batSwitch(name, key, options) {
+    const bat = document.createElement("div");
+    bat.className = "bat";
+    bat.dataset.key = key;
+    bat.dataset.options = (key === "guid" ? ["PGNS", "CENTER", "AGS"] : options).join("|");
+    const legends = (key === "guid" ? ["PGNS", "AGS"] : options).map((opt) => `<span data-opt="${opt}">${opt}</span>`).join("");
+    bat.innerHTML = `<div class="placard">${name}</div>
+      <button type="button" class="lever" aria-label="${name}">
+        <span class="stick"></span><span class="tip"></span><span class="barrel"></span>
+      </button>
+      <div class="legends">${legends}</div>`;
+    const apply = (opt) => {
+      if (key === "guid") state.guid = opt;
+      else if (key.startsWith("axis.")) state.axisSw[key.slice(5)] = opt;
+      else if (key === "rateScale") state.rateScale = Number(opt);
+      else state[key] = opt;
+      if (key === "pgnsMode" || key === "agsMode" || key === "guid") captureHold();
+      renderControls();
+      explain();
+    };
+    bat.querySelector(".lever").addEventListener("click", () => {
+      if (key === "guid") {
+        apply(state.guid === "PGNS" ? "AGS" : "PGNS");
         return;
       }
-      const current = key.startsWith("axis.") ? state.axisSw[key.slice(5)] : state[key];
-      b.classList.toggle("on", String(current) === b.dataset.opt);
+      const current = switchValue(key);
+      const next = options[(options.indexOf(current) + 1) % options.length];
+      apply(next);
     });
-    $("guidLatch").textContent = "GUID CONT latched: " + state.guid + ". The lever itself returns to center.";
-    $("dapCode").textContent = "V04 N46  R1 " + state.dap.A + state.dap.B + state.dap.C + state.dap.D + state.dap.E + "   R2 0" + state.dap.D2 + "0" + state.dap.D2 + state.dap.E2;
+    bat.querySelectorAll(".legends span").forEach((span) => {
+      span.addEventListener("click", () => apply(span.dataset.opt));
+    });
+    return bat;
+  }
+
+  function group(title, switches) {
+    const box = document.createElement("div");
+    box.className = "group";
+    box.innerHTML = `<div class="group-title">${title}</div>`;
+    const row = document.createElement("div");
+    row.className = "switch-row";
+    switches.forEach((sw) => row.appendChild(sw));
+    box.appendChild(row);
+    return box;
   }
 
   function buildPanels() {
     const p3 = $("panel3");
-    p3.innerHTML = "<h3>SPACECRAFT STABILITY</h3>";
-    const grid = document.createElement("div");
-    grid.className = "switch-grid";
-    const guid = document.createElement("div");
-    guid.className = "toggle spring";
-    guid.innerHTML = `<div class="name">GUID CONT<br>spring-loaded to center</div>
-      <div class="positions">
-        <button type="button" data-guid="PGNS">PGNS</button>
-        <button type="button" data-guid="AGS">AGS</button>
-      </div>
-      <div class="latched" id="guidLatch"></div>`;
-    guid.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => {
-      state.guid = b.dataset.guid;
-      captureHold();
-      renderControls();
-      explain();
-    }));
-    grid.appendChild(guid);
-    grid.appendChild(switchBlock("MODE CONTROL PGNS", "pgnsMode", ["OFF", "ATT HOLD", "AUTO"], "Panel 3"));
-    grid.appendChild(switchBlock("MODE CONTROL AGS", "agsMode", ["OFF", "ATT HOLD", "AUTO"], "Panel 3"));
-    grid.appendChild(switchBlock("DEAD BAND", "deadband", ["MAX", "MIN"], "Panel 3 · AGS only"));
-    grid.appendChild(switchBlock("ATTITUDE CONTROL ROLL", "axis.roll", ["MODE CONT", "PULSE", "DIR"], "Panel 3"));
-    grid.appendChild(switchBlock("ATTITUDE CONTROL PITCH", "axis.pitch", ["MODE CONT", "PULSE", "DIR"], "Panel 3"));
-    grid.appendChild(switchBlock("ATTITUDE CONTROL YAW", "axis.yaw", ["MODE CONT", "PULSE", "DIR"], "Panel 3"));
-    p3.appendChild(grid);
+    p3.innerHTML = "<h3>STAB / CONT</h3>";
+    p3.appendChild(group("DEAD BAND", [batSwitch("", "deadband", ["MAX", "MIN"])]));
+    p3.appendChild(group("ATTITUDE CONTROL", [
+      batSwitch("ROLL", "axis.roll", ["MODE CONT", "PULSE", "DIR"]),
+      batSwitch("PITCH", "axis.pitch", ["MODE CONT", "PULSE", "DIR"]),
+      batSwitch("YAW", "axis.yaw", ["MODE CONT", "PULSE", "DIR"])
+    ]));
+    p3.appendChild(group("MODE CONTROL", [
+      batSwitch("PGNS", "pgnsMode", ["OFF", "ATT HOLD", "AUTO"]),
+      batSwitch("AGS", "agsMode", ["OFF", "ATT HOLD", "AUTO"])
+    ]));
 
     const p1 = $("panel1");
-    p1.innerHTML = "<h3>RELATED CONTROLS</h3>";
-    const g1 = document.createElement("div");
-    g1.className = "switch-grid";
-    g1.appendChild(switchBlock("ATT/TRANSL", "attTrans", ["2 JETS", "4 JETS"], "Panel 1 · AGS X translation"));
-    g1.appendChild(switchBlock("BAL CPL", "balCpl", ["ON", "OFF"], "Panel 1 · AGS"));
-    g1.appendChild(switchBlock("ATTITUDE MON", "attMon", ["PGNS", "AGS"], "Beside the FDAI"));
-    g1.appendChild(switchBlock("RATE/ERR MON", "rateErr", ["LDG RDR/CMPTR", "RNDZ RADAR"], "Beside the FDAI"));
-    const rate = switchBlock("RATE SCALE", "rateScale", ["5", "25"], "FDAI rate needles, deg/sec");
-    g1.appendChild(rate);
-    p1.appendChild(g1);
+    p1.innerHTML = "<h3>PANEL 1</h3>";
+    const guidGroup = group("GUID CONT", [batSwitch("", "guid", ["PGNS", "AGS"])]);
+    guidGroup.insertAdjacentHTML("beforeend", `<div class="latched" id="guidLatch"></div>`);
+    p1.appendChild(guidGroup);
+    p1.appendChild(group("FDAI", [
+      batSwitch("ATTITUDE MON", "attMon", ["PGNS", "AGS"]),
+      batSwitch("RATE/ERR MON", "rateErr", ["LDG RDR/CMPTR", "RNDZ RADAR"]),
+      batSwitch("RATE SCALE", "rateScale", ["5", "25"])
+    ]));
+    p1.appendChild(group("AGS RCS", [
+      batSwitch("ATT/TRANSL", "attTrans", ["2 JETS", "4 JETS"]),
+      batSwitch("BAL CPL", "balCpl", ["ON", "OFF"])
+    ]));
     const extra = document.createElement("div");
     extra.className = "keyrow";
     extra.innerHTML = `
@@ -464,23 +507,30 @@
     const g = c.getContext("2d");
     const w = c.width, h = c.height;
     g.clearRect(0, 0, w, h);
-    g.fillStyle = "#9a9d98";
+    g.fillStyle = "#8d9397";
     g.fillRect(0, 0, w, h);
-    g.fillStyle = "#1b1d1b";
-    octagon(g, w / 2, h / 2, 246);
+    g.fillStyle = "#b7bdc0";
+    octagon(g, w / 2, h / 2, 292);
     g.fill();
-    [[28, 28], [w - 28, 28], [28, h - 28], [w - 28, h - 28]].forEach(([x, y]) => {
-      g.fillStyle = "#c5c7c2";
+    g.fillStyle = "#141614";
+    octagon(g, w / 2, h / 2, 262);
+    g.fill();
+    [[36, 36], [w - 36, 36], [36, h - 36], [w - 36, h - 36]].forEach(([x, y]) => {
+      g.fillStyle = "#cfd3d5";
       g.beginPath();
-      g.arc(x, y, 7, 0, Math.PI * 2);
+      g.arc(x, y, 8, 0, Math.PI * 2);
       g.fill();
-      g.strokeStyle = "#5c605c";
+      g.strokeStyle = "#5c6266";
+      g.lineWidth = 1;
+      g.beginPath();
+      g.moveTo(x - 4, y);
+      g.lineTo(x + 4, y);
       g.stroke();
     });
 
     const cx = w / 2;
-    const cy = h / 2 + 4;
-    const r = 132;
+    const cy = h / 2 + 2;
+    const r = 148;
     g.save();
     g.beginPath();
     g.arc(cx, cy, r, 0, Math.PI * 2);
@@ -489,11 +539,30 @@
     g.rotate(-state.roll * Math.PI / 180);
     const pitch = state.pitch * Math.PI / 180;
     const yaw = state.yaw * Math.PI / 180;
+    const ballGrad = g.createRadialGradient(-40, -50, 20, 0, 0, r);
+    ballGrad.addColorStop(0, "#ece8dc");
+    ballGrad.addColorStop(1, "#b7b3a6");
+    g.fillStyle = ballGrad;
+    g.fillRect(-r, -r, r * 2, r * 2);
+    g.save();
+    g.beginPath();
     for (let y = -r; y <= r; y += 2) {
       const lat = Math.asin(Math.max(-1, Math.min(1, -y / r)));
-      const bodyLat = lat + pitch;
-      g.fillStyle = Math.sin(bodyLat) >= 0 ? "#d7d3c6" : "#161616";
-      g.fillRect(-r, y, r * 2, 2);
+      if (Math.sin(lat + pitch) < 0) g.rect(-r, y, r * 2, 2);
+    }
+    g.clip();
+    g.fillStyle = "#242424";
+    g.fillRect(-r, -r, r * 2, r * 2);
+    g.restore();
+    g.fillStyle = "rgba(40,40,40,0.55)";
+    for (let py = -r + 8; py < r; py += 9) {
+      for (let px = -r + 8; px < r; px += 9) {
+        if (px * px + py * py < (r - 6) * (r - 6)) {
+          g.beginPath();
+          g.arc(px, py, 0.7, 0, Math.PI * 2);
+          g.fill();
+        }
+      }
     }
     g.lineWidth = 1;
     for (let p = -60; p <= 60; p += 15) {
@@ -538,93 +607,130 @@
     }
     g.restore();
 
-    g.strokeStyle = "#f7f4ea";
-    g.lineWidth = 2;
+    g.strokeStyle = "#111";
+    g.lineWidth = 5;
     g.beginPath();
-    g.moveTo(cx - 78, cy);
-    g.lineTo(cx + 78, cy);
-    g.moveTo(cx, cy - 78);
-    g.lineTo(cx, cy + 78);
+    g.moveTo(cx - 86, cy);
+    g.lineTo(cx - 10, cy);
+    g.moveTo(cx + 10, cy);
+    g.lineTo(cx + 86, cy);
+    g.moveTo(cx, cy - 86);
+    g.lineTo(cx, cy - 10);
+    g.moveTo(cx, cy + 10);
+    g.lineTo(cx, cy + 86);
+    g.stroke();
+    g.strokeStyle = "#f7f3e6";
+    g.lineWidth = 2.5;
+    g.beginPath();
+    g.moveTo(cx - 86, cy);
+    g.lineTo(cx - 10, cy);
+    g.moveTo(cx + 10, cy);
+    g.lineTo(cx + 86, cy);
+    g.moveTo(cx, cy - 86);
+    g.lineTo(cx, cy - 10);
+    g.moveTo(cx, cy + 10);
+    g.lineTo(cx, cy + 86);
     g.stroke();
 
-    g.strokeStyle = "#d9d5c8";
-    g.lineWidth = 1;
+    g.strokeStyle = "#d5d0c2";
+    g.lineWidth = 1.5;
     g.beginPath();
-    g.arc(cx, cy, r + 14, 0, Math.PI * 2);
+    g.arc(cx, cy, r + 16, 0, Math.PI * 2);
     g.stroke();
-    for (let i = 0; i < 36; i++) {
-      const a = (i * 10 + state.roll - 90) * Math.PI / 180;
-      const inner = i % 3 === 0 ? r + 8 : r + 11;
+    for (let i = 0; i < 72; i++) {
+      const a = (i * 5 + state.roll - 90) * Math.PI / 180;
+      const inner = i % 2 === 0 ? r + 8 : r + 12;
       g.beginPath();
       g.moveTo(cx + Math.cos(a) * inner, cy + Math.sin(a) * inner);
-      g.lineTo(cx + Math.cos(a) * (r + 16), cy + Math.sin(a) * (r + 16));
+      g.lineTo(cx + Math.cos(a) * (r + 18), cy + Math.sin(a) * (r + 18));
       g.stroke();
     }
-    g.fillStyle = "#f7f4ea";
+    g.fillStyle = "#f4f0e4";
     g.beginPath();
-    g.moveTo(cx, cy + r + 6);
-    g.lineTo(cx - 6, cy + r + 18);
-    g.lineTo(cx + 6, cy + r + 18);
+    g.moveTo(cx, cy + r + 4);
+    g.lineTo(cx - 7, cy + r + 18);
+    g.lineTo(cx + 7, cy + r + 18);
+    g.closePath();
     g.fill();
 
-    drawRateScale(g, cx, cy - r - 36, state.rate.roll, true);
-    drawRateScale(g, cx + r + 34, cy, state.rate.pitch, false);
-    drawRateScale(g, cx, cy + r + 40, state.rate.yaw, true);
     const errScale = errorScale();
-    drawError(g, cx, 46, errorValue("roll"), errScale, true);
-    drawError(g, w - 46, cy, errorValue("pitch"), errScale, false);
-    drawError(g, cx, h - 42, errorValue("yaw"), errScale, true);
+    drawGoldNeedle(g, cx, cy, errorValue("roll"), errScale, "roll");
+    drawGoldNeedle(g, cx, cy, errorValue("pitch"), errScale, "pitch");
+    drawGoldNeedle(g, cx, cy, errorValue("yaw"), errScale, "yaw");
 
-    g.fillStyle = "#f4f1e4";
-    g.font = "12px sans-serif";
-    g.textAlign = "center";
-    g.fillText("ROLL RATE", cx, 22);
-    g.fillText("YAW RATE", cx, h - 12);
-    g.save();
-    g.translate(w - 16, cy);
-    g.rotate(-Math.PI / 2);
-    g.fillText("PITCH RATE", 0, 0);
-    g.restore();
-    g.textAlign = "left";
-    g.fillStyle = "#f4f1e4";
-    g.textAlign = "left";
-    g.fillText(state.attMon + "  " + (state.rateErr === "RNDZ RADAR" ? "RR" : "error"), 78, h - 28);
+    drawRateWindow(g, cx, cy - 214, state.rate.roll, true, "ROLL RATE");
+    drawRateWindow(g, cx + 214, cy, state.rate.pitch, false, "PITCH RATE");
+    drawRateWindow(g, cx, cy + 214, state.rate.yaw, true, "YAW RATE");
   }
 
-  function drawRateScale(g, x, y, rate, horizontal) {
-    g.strokeStyle = "#e7e2d4";
-    g.fillStyle = "#e7e2d4";
+  function drawGoldNeedle(g, cx, cy, err, scale, axis) {
+    const def = Math.max(-1, Math.min(1, err / scale));
+    g.strokeStyle = "#e0b23a";
+    g.lineWidth = 3;
+    g.beginPath();
+    if (axis === "pitch") {
+      const x = cx + 150;
+      const y = cy + def * 54;
+      g.moveTo(x - 18, y);
+      g.lineTo(x + 8, y);
+    } else if (axis === "roll") {
+      const x = cx + def * 54;
+      g.moveTo(x, cy - 158);
+      g.lineTo(x, cy - 132);
+    } else {
+      const x = cx + def * 54;
+      g.moveTo(x, cy + 132);
+      g.lineTo(x, cy + 158);
+    }
+    g.stroke();
+  }
+
+  function drawRateWindow(g, x, y, rate, horizontal, label) {
+    g.fillStyle = "#f3f0e6";
+    if (horizontal) g.fillRect(x - 78, y - 16, 156, 28);
+    else g.fillRect(x - 16, y - 78, 28, 156);
+    g.strokeStyle = "#2a2a2a";
     g.lineWidth = 1;
     g.beginPath();
     if (horizontal) {
-      g.moveTo(x - 54, y);
-      g.lineTo(x + 54, y);
+      g.moveTo(x - 70, y);
+      g.lineTo(x + 70, y);
       for (let i = -5; i <= 5; i++) {
-        g.moveTo(x + i * 10.8, y - (i === 0 ? 6 : 3));
-        g.lineTo(x + i * 10.8, y + (i === 0 ? 6 : 3));
+        g.moveTo(x + i * 14, y - (i === 0 ? 8 : 4));
+        g.lineTo(x + i * 14, y + (i === 0 ? 8 : 4));
       }
     } else {
-      g.moveTo(x, y - 54);
-      g.lineTo(x, y + 54);
+      g.moveTo(x, y - 70);
+      g.lineTo(x, y + 70);
       for (let i = -5; i <= 5; i++) {
-        g.moveTo(x - (i === 0 ? 6 : 3), y + i * 10.8);
-        g.lineTo(x + (i === 0 ? 6 : 3), y + i * 10.8);
+        g.moveTo(x - (i === 0 ? 8 : 4), y + i * 14);
+        g.lineTo(x + (i === 0 ? 8 : 4), y + i * 14);
       }
     }
     g.stroke();
     const def = Math.max(-1, Math.min(1, -rate / state.rateScale));
-    g.fillStyle = "#111";
+    g.strokeStyle = "#e0b23a";
+    g.lineWidth = 3;
     g.beginPath();
     if (horizontal) {
-      g.moveTo(x + def * 50, y + 8);
-      g.lineTo(x + def * 50 - 5, y + 16);
-      g.lineTo(x + def * 50 + 5, y + 16);
+      g.moveTo(x + def * 64, y - 14);
+      g.lineTo(x + def * 64, y + 14);
     } else {
-      g.moveTo(x - 8, y + def * 50);
-      g.lineTo(x - 16, y + def * 50 - 5);
-      g.lineTo(x - 16, y + def * 50 + 5);
+      g.moveTo(x - 14, y + def * 64);
+      g.lineTo(x + 14, y + def * 64);
     }
-    g.fill();
+    g.stroke();
+    g.fillStyle = "#f4f1e4";
+    g.font = "11px sans-serif";
+    g.textAlign = "center";
+    if (horizontal) g.fillText(label, x, y - 22);
+    else {
+      g.save();
+      g.translate(x + 24, y);
+      g.rotate(-Math.PI / 2);
+      g.fillText(label, 0, 0);
+      g.restore();
+    }
   }
 
   function errorScale() {

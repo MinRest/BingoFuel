@@ -1,9 +1,12 @@
-const CACHE = "lm-attitude-v2";
+const CACHE = "lm-attitude-v3";
 const ASSETS = [
   "./",
   "./index.html",
   "./css/trainer.css",
   "./js/trainer.js",
+  "./img/panel3-ref.jpg",
+  "./img/fdai-ref.jpg",
+  "./img/fdai-panel-ref.jpg",
   "./manifest.webmanifest",
   "./apple-touch-icon.png",
   "./favicon.png",

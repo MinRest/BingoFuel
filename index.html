@@ -34,16 +34,28 @@
     <div class="layout">
       <section class="card hide-in-fdai">
         <h2>Panel 3 — center panel</h2>
-        <div class="panel3" id="panel3"></div>
-        <h2 style="margin-top:12px">Panel 1 and FDAI switches</h2>
-        <div class="panel3" id="panel1"></div>
+        <div class="panel-face" id="panel3"></div>
+        <h2 style="margin-top:12px">Panel 1 switches</h2>
+        <div class="panel-face" id="panel1"></div>
+        <div class="refs">
+          <figure>
+            <img src="img/panel3-ref.jpg" alt="Apollo 15 LM Panel 3 photograph showing attitude control switches" />
+            <figcaption>Panel 3, Apollo 15 LM-10. NASA photo, scan by Paul Fjeld.</figcaption>
+          </figure>
+          <figure>
+            <img src="img/fdai-ref.jpg" alt="Apollo 14 LM FDAI photograph" />
+            <figcaption>LM FDAI, Apollo 14 Antares. NASA / Grumman scan.</figcaption>
+          </figure>
+        </div>
         <p class="install">On iPad: open this page in Safari, tap Share, then Add to Home Screen. After the first load it runs offline.</p>
       </section>
 
       <section class="card stage">
         <h2>FDAI and lunar module</h2>
         <div class="views">
-          <canvas id="fdaiCanvas" width="520" height="520" aria-label="Lunar Module flight director attitude indicator"></canvas>
+          <div class="fdai-bay">
+            <canvas id="fdaiCanvas" width="640" height="640" aria-label="Lunar Module flight director attitude indicator"></canvas>
+          </div>
           <canvas id="lmCanvas" width="520" height="520" aria-label="Lunar module attitude view"></canvas>
         </div>
         <div class="readout" id="readout"></div>
