@@ -43,7 +43,7 @@
     ["5. ACA and the number pad", "The real ACA is a pistol grip. Left or right commands roll. Forward commands pitch down, aft commands pitch up. Twist clockwise for yaw right. NASSP maps that grip onto the number pad: 2 pitch up, 8 pitch down, 4 roll left, 6 roll right, 1 yaw left, 3 yaw right. A key is a full command, not a partial stick deflection. Alt with a rotation key is hardover. Slash toggles rotation and translation."],
     ["6. Minimum impulse", "With PGNS in ATT HOLD, Verb 76 selects minimum impulse. Each ACA movement past 2.5 degrees gives one pulse, about 14 milliseconds, and the ACA must return to detent before the next pulse. The computer can accept about five of those commands per second. Verb 77 restores rate command and attitude hold. The NO DAP light comes on in minimum impulse. Do not fly a powered maneuver in this mode."],
     ["7. Deadband", "Under PGNS the DAP deadband comes from Noun 46, not from the DEAD BAND switch. That switch is for AGS: MAX is ±5 degrees, MIN is ±0.3 degree in roll and pitch and ±0.4 degree in yaw. If the ascent or descent engine is on, AGS uses the narrow deadband automatically. Powered PGNS programs often force a 1 degree deadband even if you loaded something else."],
-    ["8. FDAI", "The LM FDAI ball is light above and black below, with a white crosshair, a roll index, orange error needles, and rate needles labeled ROLL RATE, PITCH RATE, and YAW RATE. ATTITUDE MON chooses PGNS or AGS for the ball. RATE/ERR MON chooses attitude errors or rendezvous-radar angles. RATE SCALE sets the rate needles to 5 or 25 degrees per second. Needles are fly-to: move the control toward the needle."],
+    ["8. FDAI", "Read attitude at the fixed crosshair and roll index. Black arrows on the light scales show ROLL RATE (top), PITCH RATE (right), and YAW RATE (bottom). Amber needles over the ball show a separate error signal. ATTITUDE MON selects PGNS or AGS; RATE/ERR MON selects attitude errors or rendezvous-radar angles. RATE SCALE sets full-scale body rate to 5 or 25 degrees per second. The rate arrows point toward the control input that would cancel the rotation."],
     ["9. Noun 46", "Verb 48 calls DAP data load, routine R03. Register 1 is five octal digits, ABCDE. A is vehicle configuration. B is X translation jets. C is ACA scaling. D is deadband. E is the automatic maneuver rate. Register 2 is 0D0DE: the first D accepts or ignores the throttle discrete, and E accepts or ignores the abort discretes. Load Noun 46 through Verb 48. A plain Noun load does not decode the DAP."],
     ["10. AGS steering", "DEDA address 400 selects the AGS submode: +00000 attitude hold, +10000 guidance steering, +20000 Z-body-axis steering. Address 410 selects the guidance routine. Guidance steering points the X axis along the thrust vector. Z-axis steering points the Z axis. The AGS steers only when GUID CONT is AGS, MODE CONTROL AGS is AUTO, and the axis switches are MODE CONT."]
   ];
@@ -416,239 +416,17 @@
   }
 
   function drawFdai() {
-    const c = $("fdaiCanvas");
-    const g = c.getContext("2d");
-    const w = c.width, h = c.height;
-    g.clearRect(0, 0, w, h);
-    g.fillStyle = "#8d9397";
-    g.fillRect(0, 0, w, h);
-    g.fillStyle = "#b7bdc0";
-    octagon(g, w / 2, h / 2, 292);
-    g.fill();
-    g.fillStyle = "#141614";
-    octagon(g, w / 2, h / 2, 262);
-    g.fill();
-    [[36, 36], [w - 36, 36], [36, h - 36], [w - 36, h - 36]].forEach(([x, y]) => {
-      g.fillStyle = "#cfd3d5";
-      g.beginPath();
-      g.arc(x, y, 8, 0, Math.PI * 2);
-      g.fill();
-      g.strokeStyle = "#5c6266";
-      g.lineWidth = 1;
-      g.beginPath();
-      g.moveTo(x - 4, y);
-      g.lineTo(x + 4, y);
-      g.stroke();
+    window.LmFdai.draw($("fdaiCanvas"), {
+      roll: state.roll, pitch: state.pitch, yaw: state.yaw,
+      rate: state.rate, rateScale: state.rateScale,
+      errors: { roll: errorValue("roll"), pitch: errorValue("pitch"), yaw: errorValue("yaw") },
+      errorScale: errorScale()
     });
-
-    const cx = w / 2;
-    const cy = h / 2 + 2;
-    const r = 148;
-    g.save();
-    g.beginPath();
-    g.arc(cx, cy, r, 0, Math.PI * 2);
-    g.clip();
-    g.translate(cx, cy);
-    g.rotate(-state.roll * Math.PI / 180);
-    const pitch = state.pitch * Math.PI / 180;
-    const yaw = state.yaw * Math.PI / 180;
-    const ballGrad = g.createRadialGradient(-40, -50, 20, 0, 0, r);
-    ballGrad.addColorStop(0, "#ece8dc");
-    ballGrad.addColorStop(1, "#b7b3a6");
-    g.fillStyle = ballGrad;
-    g.fillRect(-r, -r, r * 2, r * 2);
-    g.save();
-    g.beginPath();
-    for (let y = -r; y <= r; y += 2) {
-      const lat = Math.asin(Math.max(-1, Math.min(1, -y / r)));
-      if (Math.sin(lat + pitch) < 0) g.rect(-r, y, r * 2, 2);
-    }
-    g.clip();
-    g.fillStyle = "#242424";
-    g.fillRect(-r, -r, r * 2, r * 2);
-    g.restore();
-    g.fillStyle = "rgba(40,40,40,0.55)";
-    for (let py = -r + 8; py < r; py += 9) {
-      for (let px = -r + 8; px < r; px += 9) {
-        if (px * px + py * py < (r - 6) * (r - 6)) {
-          g.beginPath();
-          g.arc(px, py, 0.7, 0, Math.PI * 2);
-          g.fill();
-        }
-      }
-    }
-    g.lineWidth = 1;
-    for (let p = -60; p <= 60; p += 15) {
-      const lat = (p * Math.PI / 180) - pitch;
-      if (Math.abs(lat) > 1.2) continue;
-      const yy = -Math.sin(lat) * r;
-      const half = Math.cos(lat) * r;
-      g.strokeStyle = Math.sin(p * Math.PI / 180) >= 0 ? "#2a2a2a" : "#e6e2d6";
-      g.beginPath();
-      g.moveTo(-half, yy);
-      g.lineTo(half, yy);
-      g.stroke();
-    }
-    for (let yw = 0; yw < 360; yw += 30) {
-      const lon = yw * Math.PI / 180 - yaw;
-      const x = Math.sin(lon) * r;
-      if (Math.cos(lon) < 0.15) continue;
-      g.strokeStyle = "rgba(40,40,40,0.55)";
-      g.beginPath();
-      g.moveTo(x, -r);
-      g.lineTo(x, r);
-      g.stroke();
-    }
-    g.font = "13px sans-serif";
-    g.textAlign = "center";
-    for (let p = 0; p < 360; p += 30) {
-      const lat = p * Math.PI / 180 - pitch;
-      if (Math.cos(lat) < 0.25) continue;
-      const yy = -Math.sin(lat) * r;
-      const label = String(Math.round(p / 10));
-      g.fillStyle = (p % 360) < 180 || p >= 360 ? "#1c1c1c" : "#f0ece2";
-      if (Math.sin(lat + pitch) < 0) g.fillStyle = "#f0ece2";
-      else g.fillStyle = "#1c1c1c";
-      g.fillText(label, 18, yy - 3);
-    }
-    const lockLon = 82 * Math.PI / 180 - yaw;
-    if (Math.cos(lockLon) > 0) {
-      g.fillStyle = "#c4332c";
-      g.beginPath();
-      g.arc(Math.sin(lockLon) * r * 0.92, 0, 11, 0, Math.PI * 2);
-      g.fill();
-    }
-    g.restore();
-
-    g.strokeStyle = "#111";
-    g.lineWidth = 5;
-    g.beginPath();
-    g.moveTo(cx - 86, cy);
-    g.lineTo(cx - 10, cy);
-    g.moveTo(cx + 10, cy);
-    g.lineTo(cx + 86, cy);
-    g.moveTo(cx, cy - 86);
-    g.lineTo(cx, cy - 10);
-    g.moveTo(cx, cy + 10);
-    g.lineTo(cx, cy + 86);
-    g.stroke();
-    g.strokeStyle = "#f7f3e6";
-    g.lineWidth = 2.5;
-    g.beginPath();
-    g.moveTo(cx - 86, cy);
-    g.lineTo(cx - 10, cy);
-    g.moveTo(cx + 10, cy);
-    g.lineTo(cx + 86, cy);
-    g.moveTo(cx, cy - 86);
-    g.lineTo(cx, cy - 10);
-    g.moveTo(cx, cy + 10);
-    g.lineTo(cx, cy + 86);
-    g.stroke();
-
-    g.strokeStyle = "#d5d0c2";
-    g.lineWidth = 1.5;
-    g.beginPath();
-    g.arc(cx, cy, r + 16, 0, Math.PI * 2);
-    g.stroke();
-    for (let i = 0; i < 72; i++) {
-      const a = (i * 5 + state.roll - 90) * Math.PI / 180;
-      const inner = i % 2 === 0 ? r + 8 : r + 12;
-      g.beginPath();
-      g.moveTo(cx + Math.cos(a) * inner, cy + Math.sin(a) * inner);
-      g.lineTo(cx + Math.cos(a) * (r + 18), cy + Math.sin(a) * (r + 18));
-      g.stroke();
-    }
-    g.fillStyle = "#f4f0e4";
-    g.beginPath();
-    g.moveTo(cx, cy + r + 4);
-    g.lineTo(cx - 7, cy + r + 18);
-    g.lineTo(cx + 7, cy + r + 18);
-    g.closePath();
-    g.fill();
-
-    const errScale = errorScale();
-    drawGoldNeedle(g, cx, cy, errorValue("roll"), errScale, "roll");
-    drawGoldNeedle(g, cx, cy, errorValue("pitch"), errScale, "pitch");
-    drawGoldNeedle(g, cx, cy, errorValue("yaw"), errScale, "yaw");
-
-    drawRateWindow(g, cx, cy - 214, state.rate.roll, true, "ROLL RATE");
-    drawRateWindow(g, cx + 214, cy, state.rate.pitch, false, "PITCH RATE");
-    drawRateWindow(g, cx, cy + 214, state.rate.yaw, true, "YAW RATE");
-  }
-
-  function drawGoldNeedle(g, cx, cy, err, scale, axis) {
-    const def = Math.max(-1, Math.min(1, err / scale));
-    g.strokeStyle = "#e0b23a";
-    g.lineWidth = 3;
-    g.beginPath();
-    if (axis === "pitch") {
-      const x = cx + 150;
-      const y = cy + def * 54;
-      g.moveTo(x - 18, y);
-      g.lineTo(x + 8, y);
-    } else if (axis === "roll") {
-      const x = cx + def * 54;
-      g.moveTo(x, cy - 158);
-      g.lineTo(x, cy - 132);
-    } else {
-      const x = cx + def * 54;
-      g.moveTo(x, cy + 132);
-      g.lineTo(x, cy + 158);
-    }
-    g.stroke();
-  }
-
-  function drawRateWindow(g, x, y, rate, horizontal, label) {
-    g.fillStyle = "#f3f0e6";
-    if (horizontal) g.fillRect(x - 78, y - 16, 156, 28);
-    else g.fillRect(x - 16, y - 78, 28, 156);
-    g.strokeStyle = "#2a2a2a";
-    g.lineWidth = 1;
-    g.beginPath();
-    if (horizontal) {
-      g.moveTo(x - 70, y);
-      g.lineTo(x + 70, y);
-      for (let i = -5; i <= 5; i++) {
-        g.moveTo(x + i * 14, y - (i === 0 ? 8 : 4));
-        g.lineTo(x + i * 14, y + (i === 0 ? 8 : 4));
-      }
-    } else {
-      g.moveTo(x, y - 70);
-      g.lineTo(x, y + 70);
-      for (let i = -5; i <= 5; i++) {
-        g.moveTo(x - (i === 0 ? 8 : 4), y + i * 14);
-        g.lineTo(x + (i === 0 ? 8 : 4), y + i * 14);
-      }
-    }
-    g.stroke();
-    const def = Math.max(-1, Math.min(1, -rate / state.rateScale));
-    g.strokeStyle = "#e0b23a";
-    g.lineWidth = 3;
-    g.beginPath();
-    if (horizontal) {
-      g.moveTo(x + def * 64, y - 14);
-      g.lineTo(x + def * 64, y + 14);
-    } else {
-      g.moveTo(x - 14, y + def * 64);
-      g.lineTo(x + 14, y + def * 64);
-    }
-    g.stroke();
-    g.fillStyle = "#f4f1e4";
-    g.font = "11px sans-serif";
-    g.textAlign = "center";
-    if (horizontal) g.fillText(label, x, y - 22);
-    else {
-      g.save();
-      g.translate(x + 24, y);
-      g.rotate(-Math.PI / 2);
-      g.fillText(label, 0, 0);
-      g.restore();
-    }
   }
 
   function errorScale() {
     if (state.rateErr === "RNDZ RADAR") return 50;
-    if (state.attMon === "AGS" || state.guid === "AGS") return (state.engine || state.deadband === "MIN") ? 1.7 : 14.4;
+    if (state.attMon === "AGS") return state.deadband === "MIN" ? 1.7 : 14.4;
     if (state.needle === "rate") return 1.25;
     return 5;
   }
@@ -658,49 +436,6 @@
     const ref = state.needle === "mode2" ? state.n22[axis] : state.hold[axis];
     return wrap(ref - state[axis]);
   }
-  function drawNeedle(g, x, y, rate, scale, horizontal) {
-    const def = Math.max(-1, Math.min(1, -rate / scale));
-    g.strokeStyle = "#111";
-    g.lineWidth = 2;
-    g.beginPath();
-    if (horizontal) {
-      g.moveTo(x - 46, y);
-      g.lineTo(x + 46, y);
-      g.moveTo(x + def * 40, y - 6);
-      g.lineTo(x + def * 40, y + 6);
-    } else {
-      g.moveTo(x, y - 46);
-      g.lineTo(x, y + 46);
-      g.moveTo(x - 6, y + def * 40);
-      g.lineTo(x + 6, y + def * 40);
-    }
-    g.stroke();
-  }
-  function drawError(g, x, y, err, scale, horizontal) {
-    const def = Math.max(-1, Math.min(1, -err / scale));
-    g.strokeStyle = "#e0a23a";
-    g.lineWidth = 3;
-    g.beginPath();
-    if (horizontal) {
-      g.moveTo(x + def * 36, y - 10);
-      g.lineTo(x + def * 36, y + 10);
-    } else {
-      g.moveTo(x - 10, y + def * 36);
-      g.lineTo(x + 10, y + def * 36);
-    }
-    g.stroke();
-  }
-  function octagon(g, x, y, r) {
-    g.beginPath();
-    for (let i = 0; i < 8; i++) {
-      const a = (Math.PI / 8) + i * Math.PI / 4;
-      const px = x + Math.cos(a) * r;
-      const py = y + Math.sin(a) * r;
-      if (i === 0) g.moveTo(px, py); else g.lineTo(px, py);
-    }
-    g.closePath();
-  }
-
   function drawLm() {
     const c = $("lmCanvas");
     const g = c.getContext("2d");
@@ -816,6 +551,6 @@
   buildLessons();
   renderControls();
   explain();
-  requestAnimationFrame(() => loop(performance.now()));
+  loop(performance.now());
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
 })();

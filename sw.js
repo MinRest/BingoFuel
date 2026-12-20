@@ -6,6 +6,8 @@ const ASSETS = [
   "./css/trainer.css",
   "./js/trainer.js",
   "./js/panels.js",
+  "./js/fdai.js",
+  "./img/fdai-face.webp",
   "./img/panel3-face.webp",
   "./img/panel3-original.webp",
   "./img/panel1-guide.webp",
