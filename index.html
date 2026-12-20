@@ -20,7 +20,7 @@
     <header class="top">
       <div>
         <h1>LM attitude control trainer</h1>
-        <p>A study bench for the Lunar Module. Flip the real switch names, fly with the NASSP number pad, and read what the spacecraft will do before you touch a control in OpenOrbiter.</p>
+        <p>Practice Lunar Module attitude control with Apollo 15 Falcon's panel markings and the NASSP number pad.</p>
       </div>
       <div class="modes">
         <button type="button" id="modeBench" class="active">Bench</button>
@@ -32,26 +32,29 @@
     <div class="banner" id="banner">Instructor: we will use the flight names. PGNS is the Primary Guidance and Navigation Section. The LM Guidance Computer inside it runs the digital autopilot. AGS is the Abort Guidance Section, the strapped-down backup. GUID CONT chooses which one is in command.</div>
 
     <div class="layout">
-      <section class="card hide-in-fdai">
+      <section class="card hide-in-fdai cockpit">
         <h2>Panel 3 — center panel</h2>
+        <p class="panel-note">Tap a lever to cycle it or select its detent below. GYRO TEST and IMU CAGE are shown for orientation.</p>
         <div class="panel-face" id="panel3"></div>
-        <h2 style="margin-top:12px">Panel 1 switches</h2>
+        <h2 style="margin-top:12px">Panel 1 — selected controls</h2>
+        <p class="panel-note">Enlarged details from around the commander’s FDAI and lower Panel 1.</p>
         <div class="panel-face" id="panel1"></div>
-        <div class="refs">
+        <details class="refs">
+          <summary>Compare with the Apollo 15 cockpit photos</summary>
           <figure>
-            <img src="img/panel3-ref.jpg" alt="Apollo 15 LM Panel 3 photograph showing attitude control switches" />
-            <figcaption>Panel 3, Apollo 15 LM-10. NASA photo, scan by Paul Fjeld.</figcaption>
+            <img src="img/panel3-original.webp" alt="Original Apollo 15 Falcon Panel 3 STAB/CONT switches, perspective corrected" />
+            <figcaption>Panel 3 STAB / CONT. NASA closeout frame 8, scanned by Paul Fjeld.</figcaption>
           </figure>
           <figure>
-            <img src="img/fdai-ref.jpg" alt="Apollo 14 LM FDAI photograph" />
-            <figcaption>LM FDAI, Apollo 14 Antares. NASA / Grumman scan.</figcaption>
+            <img src="img/fdai-panel-ref.jpg" alt="Apollo 15 Falcon commander’s FDAI, photographed obliquely" />
+            <figcaption>Commander’s FDAI. NASA closeout frame 34, scanned by Paul Fjeld.</figcaption>
           </figure>
-        </div>
+        </details>
         <p class="install">On iPad: open this page in Safari, tap Share, then Add to Home Screen. After the first load it runs offline.</p>
       </section>
 
       <section class="card stage">
-        <h2>FDAI and lunar module</h2>
+        <h2 class="stage-title"><span>FDAI and lunar module</span><span>Flight director attitude indicator</span></h2>
         <div class="views">
           <div class="fdai-bay">
             <canvas id="fdaiCanvas" width="640" height="640" aria-label="Lunar Module flight director attitude indicator"></canvas>
@@ -67,7 +70,7 @@
         </div>
       </section>
 
-      <section class="card hide-in-fdai">
+      <section class="card hide-in-fdai instructor">
         <h2>What you are controlling</h2>
         <div class="lessons" id="lessons"></div>
         <div class="explain" id="explain"></div>
@@ -78,6 +81,7 @@
       </section>
     </div>
   </div>
+  <script src="js/panels.js"></script>
   <script src="js/trainer.js"></script>
 </body>
 </html>

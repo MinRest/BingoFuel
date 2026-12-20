@@ -1,11 +1,20 @@
-const CACHE = "lm-attitude-v3";
+const PREFIX = "lm-attitude-";
+const CACHE = `${PREFIX}v4`;
 const ASSETS = [
   "./",
   "./index.html",
   "./css/trainer.css",
   "./js/trainer.js",
-  "./img/panel3-ref.jpg",
-  "./img/fdai-ref.jpg",
+  "./js/panels.js",
+  "./img/panel3-face.webp",
+  "./img/panel3-original.webp",
+  "./img/panel1-guide.webp",
+  "./img/panel1-monitor.webp",
+  "./img/panel1-rate.webp",
+  "./img/panel1-rcs.webp",
+  "./img/switch-paddle.webp",
+  "./img/switch-round.webp",
+  "./img/switch-bushing.webp",
   "./img/fdai-panel-ref.jpg",
   "./manifest.webmanifest",
   "./apple-touch-icon.png",
@@ -17,25 +26,21 @@ const ASSETS = [
   "./icons/icon-1024.png"
 ];
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(ASSETS)).then(() => self.skipWaiting()));
+  event.waitUntil(caches.open(CACHE)
+    .then((cache) => cache.addAll(ASSETS.map((asset) => new Request(asset, { cache: "reload" }))))
+    .then(() => self.skipWaiting()));
 });
 self.addEventListener("activate", (event) => {
   event.waitUntil(
-    caches.keys().then((keys) => Promise.all(keys.filter((key) => key !== CACHE).map((key) => caches.delete(key)))).then(() => self.clients.claim())
+    caches.keys().then((keys) => Promise.all(keys
+      .filter((key) => key.startsWith(PREFIX) && key !== CACHE)
+      .map((key) => caches.delete(key))))
+      .then(() => self.clients.claim())
   );
 });
 self.addEventListener("fetch", (event) => {
-  if (event.request.method !== "GET") return;
+  if (event.request.method !== "GET" || new URL(event.request.url).origin !== self.location.origin) return;
   event.respondWith(
-    caches.match(event.request).then((cached) => {
-      const fresh = fetch(event.request).then((response) => {
-        if (response && response.ok) {
-          const copy = response.clone();
-          caches.open(CACHE).then((cache) => cache.put(event.request, copy));
-        }
-        return response;
-      }).catch(() => cached);
-      return cached || fresh;
-    })
+    caches.open(CACHE).then(async (cache) => (await cache.match(event.request)) || fetch(event.request))
   );
 });

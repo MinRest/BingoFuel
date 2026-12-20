@@ -36,7 +36,7 @@
   };
 
   const lessons = [
-    ["1. Two guidance sections", "PGNS is the primary system: IMU, LM Guidance Computer, and DSKY. The computer’s digital autopilot, the LM DAP, fires the RCS. AGS is the abort backup: abort sensors, Abort Electronics Assembly, and DEDA. GUID CONT on the center-panel group selects which section commands the Control Electronics Section. The other section can still be displayed."],
+    ["1. Two guidance sections", "PGNS is the primary system: IMU, LM Guidance Computer, and DSKY. The computer’s digital autopilot, the LM DAP, fires the RCS. AGS is the abort backup: abort sensors, Abort Electronics Assembly, and DEDA. GUID CONT beside the commander's FDAI on Panel 1 selects which section commands the Control Electronics Section. The other section can still be displayed."],
     ["2. GUID CONT", "GUID CONT is spring-loaded to a center lock. Push it to PGNS or AGS and release; the selection stays. PGNS sends ACA rate commands to the computer and enables the primary jet preamplifiers. AGS sends proportional commands to the ATCA and enables the abort preamplifiers. When PGNS is in control, the AGS follows and does not steer."],
     ["3. MODE CONTROL", "Each guidance section has its own MODE CONTROL switch: OFF, ATT HOLD, AUTO. The switch that matters is the one for the section selected on GUID CONT. OFF limits the ACA to hardover and disables translation. ATT HOLD lets you command a rate with the ACA and holds the new attitude when the ACA returns to detent. AUTO lets the selected guidance section steer. Hardover remains available in every mode."],
     ["4. ATTITUDE CONTROL", "ROLL, PITCH, and YAW each have MODE CONT, PULSE, and DIR. MODE CONT is the normal setting: proportional control under ATT HOLD, computer or AGS steering under AUTO. PULSE does nothing while PGNS is in control. Under AGS, PULSE opens that axis and fires a train of two-jet pulses while the ACA is past 2.5 degrees. DIR, past 2.5 degrees, fires two jets continuously. Both PULSE and DIR are open loop: the rate stays until you command the opposite acceleration. Return the switch to MODE CONT to restore automatic control of that axis."],
@@ -216,30 +216,6 @@
     return a;
   }
 
-  function switchBlock(name, key, options, panel) {
-    const wrapEl = document.createElement("div");
-    wrapEl.className = "toggle";
-    wrapEl.innerHTML = `<div class="name">${name}<br>${panel}</div><div class="positions"></div>`;
-    const box = wrapEl.querySelector(".positions");
-    options.forEach((opt) => {
-      const b = document.createElement("button");
-      b.type = "button";
-      b.textContent = opt;
-      b.dataset.key = key;
-      b.dataset.opt = opt;
-      b.addEventListener("click", () => {
-        if (key.startsWith("axis.")) state.axisSw[key.slice(5)] = opt;
-        else if (key === "rateScale") state.rateScale = Number(opt);
-        else state[key] = opt;
-        if (key === "pgnsMode" || key === "agsMode" || key === "guid") captureHold();
-        renderControls();
-        explain();
-      });
-      box.appendChild(b);
-    });
-    return wrapEl;
-  }
-
   function captureHold() {
     state.hold = { roll: state.roll, pitch: state.pitch, yaw: state.yaw };
   }
@@ -248,98 +224,27 @@
     return key.startsWith("axis.") ? state.axisSw[key.slice(5)] : String(state[key]);
   }
 
+  const panelUpdates = [];
   function renderControls() {
-    document.querySelectorAll(".bat").forEach((bat) => {
-      const key = bat.dataset.key;
-      const options = bat.dataset.options.split("|");
-      const current = key === "guid" ? "CENTER" : switchValue(key);
-      const index = Math.max(0, options.indexOf(current));
-      const angle = options.length === 2 ? (index === 0 ? 0 : 180) : (index === 0 ? 0 : index === 1 ? 38 : 180);
-      const shown = key === "guid" ? 0 : angle;
-      bat.querySelector(".stick").style.transform = "rotate(" + shown + "deg)";
-      bat.querySelector(".tip").style.transform = "rotate(" + shown + "deg)";
-      bat.querySelectorAll(".legends span").forEach((span) => {
-        span.classList.toggle("on", span.dataset.opt === (key === "guid" ? state.guid : current) || (key === "guid" && span.dataset.opt === state.guid));
-      });
-    });
-    $("guidLatch").textContent = "GUID CONT latched " + state.guid + ". The lever springs back to center.";
+    panelUpdates.forEach((update) => update());
     $("dapCode").textContent = "V04 N46  R1 " + state.dap.A + state.dap.B + state.dap.C + state.dap.D + state.dap.E + "   R2 0" + state.dap.D2 + "0" + state.dap.D2 + state.dap.E2;
   }
 
-  function batSwitch(name, key, options) {
-    const bat = document.createElement("div");
-    bat.className = "bat";
-    bat.dataset.key = key;
-    bat.dataset.options = (key === "guid" ? ["PGNS", "CENTER", "AGS"] : options).join("|");
-    const legends = (key === "guid" ? ["PGNS", "AGS"] : options).map((opt) => `<span data-opt="${opt}">${opt}</span>`).join("");
-    bat.innerHTML = `<div class="placard">${name}</div>
-      <button type="button" class="lever" aria-label="${name}">
-        <span class="stick"></span><span class="tip"></span><span class="barrel"></span>
-      </button>
-      <div class="legends">${legends}</div>`;
-    const apply = (opt) => {
-      if (key === "guid") state.guid = opt;
-      else if (key.startsWith("axis.")) state.axisSw[key.slice(5)] = opt;
-      else if (key === "rateScale") state.rateScale = Number(opt);
-      else state[key] = opt;
-      if (key === "pgnsMode" || key === "agsMode" || key === "guid") captureHold();
-      renderControls();
-      explain();
-    };
-    bat.querySelector(".lever").addEventListener("click", () => {
-      if (key === "guid") {
-        apply(state.guid === "PGNS" ? "AGS" : "PGNS");
-        return;
-      }
-      const current = switchValue(key);
-      const next = options[(options.indexOf(current) + 1) % options.length];
-      apply(next);
-    });
-    bat.querySelectorAll(".legends span").forEach((span) => {
-      span.addEventListener("click", () => apply(span.dataset.opt));
-    });
-    return bat;
-  }
-
-  function group(title, switches) {
-    const box = document.createElement("div");
-    box.className = "group";
-    box.innerHTML = `<div class="group-title">${title}</div>`;
-    const row = document.createElement("div");
-    row.className = "switch-row";
-    switches.forEach((sw) => row.appendChild(sw));
-    box.appendChild(row);
-    return box;
+  function applySwitch(key, value) {
+    if (key.startsWith("axis.")) state.axisSw[key.slice(5)] = value;
+    else if (key === "rateScale") state.rateScale = Number(value);
+    else state[key] = value;
+    if (key === "pgnsMode" || key === "agsMode" || key === "guid") captureHold();
+    renderControls();
+    explain();
   }
 
   function buildPanels() {
-    const p3 = $("panel3");
-    p3.innerHTML = "<h3>STAB / CONT</h3>";
-    p3.appendChild(group("DEAD BAND", [batSwitch("", "deadband", ["MAX", "MIN"])]));
-    p3.appendChild(group("ATTITUDE CONTROL", [
-      batSwitch("ROLL", "axis.roll", ["MODE CONT", "PULSE", "DIR"]),
-      batSwitch("PITCH", "axis.pitch", ["MODE CONT", "PULSE", "DIR"]),
-      batSwitch("YAW", "axis.yaw", ["MODE CONT", "PULSE", "DIR"])
-    ]));
-    p3.appendChild(group("MODE CONTROL", [
-      batSwitch("PGNS", "pgnsMode", ["OFF", "ATT HOLD", "AUTO"]),
-      batSwitch("AGS", "agsMode", ["OFF", "ATT HOLD", "AUTO"])
-    ]));
-
     const p1 = $("panel1");
-    p1.innerHTML = "<h3>PANEL 1</h3>";
-    const guidGroup = group("GUID CONT", [batSwitch("", "guid", ["PGNS", "AGS"])]);
-    guidGroup.insertAdjacentHTML("beforeend", `<div class="latched" id="guidLatch"></div>`);
-    p1.appendChild(guidGroup);
-    p1.appendChild(group("FDAI", [
-      batSwitch("ATTITUDE MON", "attMon", ["PGNS", "AGS"]),
-      batSwitch("RATE/ERR MON", "rateErr", ["LDG RDR/CMPTR", "RNDZ RADAR"]),
-      batSwitch("RATE SCALE", "rateScale", ["5", "25"])
-    ]));
-    p1.appendChild(group("AGS RCS", [
-      batSwitch("ATT/TRANSL", "attTrans", ["2 JETS", "4 JETS"]),
-      batSwitch("BAL CPL", "balCpl", ["ON", "OFF"])
-    ]));
+    panelUpdates.push(
+      window.LmPanels.build($("panel3"), ["center"], switchValue, applySwitch),
+      window.LmPanels.build(p1, ["guide", "monitor", "rate", "rcs"], switchValue, applySwitch)
+    );
     const extra = document.createElement("div");
     extra.className = "keyrow";
     extra.innerHTML = `
@@ -465,7 +370,14 @@
       b.onclick = () => { state.lesson = i; explain(); };
       box.appendChild(b);
     });
-    $("sources").innerHTML = "Apollo Operations Handbook, LM, Volume I, subsystems data, including attitude modes, Panel 3 deadband, jet logic, and FDAI signal sources. Luminary GSOP sections 3 and 4 for the DAP, Noun 46, Verbs 60, 61, 62, 76, and 77. LM/AGS operating manual and AOH Volume II for DEDA addresses 400 and 410. Apollo 14 LM FDAI photograph for the instrument face: octagonal bezel, crosshair, light and black hemispheres, labeled rate scales. NASSP Quick Start Guide revision 1.6.1 for the number-pad map. Training motion shows the documented mode. It is not a mass-properties simulation, and it does not invent jet-pair tables where the handbook scan is unreadable.";
+    $("sources").innerHTML = `
+      Apollo Operations Handbook, LM, Volume I for attitude modes, Panel 3 deadband, jet logic, and FDAI signal sources.
+      Luminary GSOP sections 3 and 4 for the DAP, Noun 46, and DAP verbs.
+      LM/AGS operating manual and AOH Volume II for DEDA addresses 400 and 410.
+      NASSP Quick Start Guide revision 1.6.1 for the number-pad map.
+      Cockpit references: <a href="https://www.apollojournals.org/alsj/a15/a15LMCloseOutPhotos.html">Apollo 15 Falcon closeout photos</a>
+      (NASA, scanned by Paul Fjeld) and the <a href="https://www.apollojournals.org/alsj/alsj-FDAI.html">Apollo Lunar Surface Journal LM FDAI reference</a>.
+      Switch positions and instrument motion are simulated; the trainer is not an LM mass-properties simulation.`;
   }
 
   function explain() {
