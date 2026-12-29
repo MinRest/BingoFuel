@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Ask Doc" />
+  <meta name="theme-color" content="#1c6b58" />
+  <meta name="color-scheme" content="light dark" />
+  <meta name="description" content="Ask a document a question and get a plain answer, even offline." />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+  <link rel="icon" type="image/png" href="favicon.png" />
+  <link rel="stylesheet" href="css/app.css" />
+  <title>Ask Doc</title>
+</head>
+<body>
+  <div class="app">
+    <header class="top">
+      <div>
+        <h1>Ask Doc</h1>
+        <p class="sub">Load a document, ask in ordinary words, and get a plain answer from the pages themselves.</p>
+      </div>
+      <div class="status" id="status">Opening…</div>
+    </header>
+
+    <section class="docbar">
+      <div>
+        <strong id="docTitle">No document yet</strong>
+        <span id="docMeta">Load a file to begin.</span>
+      </div>
+      <div class="row">
+        <button type="button" class="ghost" id="openLibrary">Documents</button>
+      </div>
+    </section>
+
+    <section class="thread" id="thread" aria-live="polite"></section>
+
+    <form class="composer" id="askForm">
+      <textarea id="question" rows="2" placeholder="Ask about this document" enterkeyhint="send"></textarea>
+      <button class="primary" type="submit">Ask</button>
+    </form>
+  </div>
+
+  <div class="app" style="padding-top:0; min-height:0;">
+    <section class="sheet" id="library">
+      <h2>Your documents</h2>
+      <p class="hint">Files stay on this phone. Nothing is uploaded.</p>
+      <label class="filebtn" for="file">Load a PDF, Word, text, or Markdown file</label>
+      <input id="file" type="file" accept=".pdf,.docx,.txt,.md,.markdown,.csv,.json,application/pdf,text/plain,text/markdown" />
+      <label for="pasteTitle">Or paste text</label>
+      <input id="pasteTitle" type="text" placeholder="Document name" />
+      <textarea id="pasteText" placeholder="Paste the document here"></textarea>
+      <div class="row">
+        <button type="button" class="primary" id="savePaste">Save pasted text</button>
+        <button type="button" class="ghost" id="useSample">Open the sample</button>
+        <button type="button" class="ghost" id="closeLibrary">Close</button>
+      </div>
+      <p class="error" id="libraryError" hidden></p>
+      <div class="doclist" id="docList"></div>
+      <p class="install">On iPhone: open this page in Safari, tap Share, then Add to Home Screen. After the first load, Ask Doc and your saved documents work offline.</p>
+    </section>
+  </div>
+
+  <script src="js/engine.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/extract.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
